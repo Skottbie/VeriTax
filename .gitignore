@@ -1,0 +1,49 @@
+# Environment & secrets
+.env
+.env.local
+.env.*
+!.env.example
+
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.venv/
+venv/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+*.egg-info/
+dist/
+build/
+
+# Node.js
+node_modules/
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Logs
+*.log
+
+# Reference docs (must not commit)
+MustRead_donotcommit/
+research_notes.md
+
+# Temp data files
+tmp_*.json
+tmp_*.jsonl
+tmp*.jsonl
+/archive/tmp/
+
+# Backup files
+*.bak

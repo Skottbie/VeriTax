@@ -1,0 +1,14 @@
+{
+  "_comment": "Demo incremental batch: March 31 — 1 small trade, ETH about to crash",
+  "spot_trades": [
+    {
+      "symbol": "BNBUSDT", "id": 900006, "orderId": 800006,
+      "price": "620", "qty": "2", "quoteQty": "1240",
+      "commission": "0.002", "commissionAsset": "BNB",
+      "time": 1743379200000, "isBuyer": true, "isMaker": false
+    }
+  ],
+  "futures_income": [],
+  "deposits": [],
+  "withdrawals": []
+}

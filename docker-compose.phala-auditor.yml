@@ -1,0 +1,12 @@
+services:
+  auditor:
+    build:
+      context: .
+      dockerfile: auditor_node/Dockerfile
+    env_file:
+      - .env
+    ports:
+      - "8002:8002"
+    volumes:
+      - /var/run/dstack.sock:/var/run/dstack.sock
+    restart: unless-stopped

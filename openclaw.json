@@ -1,0 +1,60 @@
+{
+  "agent": {
+    "name": "veritax",
+    "description": "VeriTax 1.0 — CARF-era AI Crypto Personal Tax OS. Multi-jurisdiction tax compliance (JP/TW/AU/CA/SG/UK/MY), TLH optimization with auto-execution via Binance Spot, and cryptographically verifiable audit trails (zkTLS + TEE + Merkle/IPFS). Serves global Chinese-speaking crypto users.",
+    "model": "gemini-3-flash",
+    "temperature": 0.3
+  },
+  "channels": {
+    "terminal": { "enabled": true },
+    "telegram": { "enabled": true },
+    "whatsapp": { "enabled": false }
+  },
+  "skills": {
+    "load": {
+      "watch": true,
+      "watchDebounceMs": 250
+    },
+    "entries": {
+      "master-claw": { "enabled": true },
+      "scanner-claw": { "enabled": true },
+      "compliance-claw": { "enabled": true },
+      "optimizer-claw": { "enabled": true },
+      "auditor-claw": { "enabled": true },
+      "binance/assets": { "enabled": true },
+      "binance/spot": {
+        "enabled": true,
+        "env": {
+          "BINANCE_API_KEY": "",
+          "BINANCE_SECRET_KEY": ""
+        }
+      },
+      "binance/derivatives-trading-usds-futures": { "enabled": true },
+      "binance/margin-trading": { "enabled": true },
+      "binance/alpha": { "enabled": true },
+      "binance/square-post": { "enabled": true },
+      "binance-web3/query-address-info": { "enabled": true },
+      "binance-web3/query-token-audit": { "enabled": true },
+      "binance-web3/query-token-info": { "enabled": true },
+      "binance-web3/trading-signal": { "enabled": true },
+      "binance-web3/crypto-market-rank": { "enabled": true },
+      "binance-web3/meme-rush": { "enabled": true }
+    }
+  },
+  "cron": {
+    "enabled": true,
+    "sessionRetention": "24h",
+    "maxConcurrentRuns": 1
+  },
+  "compaction": {
+    "model": "gemini-3-flash",
+    "reserveTokensFloor": 20000,
+    "memoryFlush": {
+      "enabled": true,
+      "softThresholdTokens": 4000,
+      "systemPrompt": "VeriTax monitor session nearing compaction. Persist critical state to memory now.",
+      "prompt": "Write current monitor_config.json thresholds (positions_watch, executed_tlh, wash_sale records) and any pending TLH decisions to memory/YYYY-MM-DD.md under a '## Monitor State Snapshot' section. Reply with NO_REPLY if nothing to store."
+    }
+  },
+  "version": "1.0.0"
+}

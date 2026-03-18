@@ -1,0 +1,33 @@
+{
+  "_comment": "Demo incremental batch: March 30 — 2 new trades (ETH position grows)",
+  "spot_trades": [
+    {
+      "symbol": "ETHUSDT", "id": 900004, "orderId": 800004,
+      "price": "2050", "qty": "1.5", "quoteQty": "3075",
+      "commission": "1.5375", "commissionAsset": "USDT",
+      "time": 1743292800000, "isBuyer": true, "isMaker": false
+    },
+    {
+      "symbol": "AVAXUSDT", "id": 900005, "orderId": 800005,
+      "price": "38", "qty": "100", "quoteQty": "3800",
+      "commission": "1.9", "commissionAsset": "USDT",
+      "time": 1743300000000, "isBuyer": true, "isMaker": true
+    }
+  ],
+  "futures_income": [
+    {
+      "symbol": "ETHUSDT", "incomeType": "REALIZED_PNL",
+      "income": "-85.00", "asset": "USDT",
+      "time": 1743307200000, "info": "Close short", "tranId": 700002
+    }
+  ],
+  "deposits": [
+    {
+      "id": "demo_dep_inc_1", "amount": "5000", "coin": "USDT",
+      "network": "TRX", "status": 1, "address": "TDemo...",
+      "txId": "0xdemo_inc_dep_1", "insertTime": 1743310800000,
+      "transferType": 0, "confirmTimes": "50/50"
+    }
+  ],
+  "withdrawals": []
+}

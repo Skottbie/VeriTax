@@ -1,0 +1,20 @@
+{
+  "_comment": "Demo incremental batch: April 1 — Post-TLH normal trading resumes. 2 new trades. No re-buy of TLH-sold assets (ETH/MATIC/AVAX/SOL).",
+  "spot_trades": [
+    {
+      "symbol": "AAVEUSDT", "id": 900010, "orderId": 800010,
+      "price": "92", "qty": "30", "quoteQty": "2760",
+      "commission": "1.38", "commissionAsset": "USDT",
+      "time": 1743465600000, "isBuyer": true, "isMaker": false
+    },
+    {
+      "symbol": "BNBUSDT", "id": 900011, "orderId": 800011,
+      "price": "585", "qty": "2.0", "quoteQty": "1170",
+      "commission": "0.585", "commissionAsset": "USDT",
+      "time": 1743472800000, "isBuyer": true, "isMaker": false
+    }
+  ],
+  "futures_income": [],
+  "deposits": [],
+  "withdrawals": []
+}

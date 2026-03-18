@@ -1,0 +1,11 @@
+{
+  "id": "veritax-demo",
+  "name": "VeriTax Demo Guard",
+  "version": "1.0.0",
+  "description": "Injects deterministic demo menu constraint into system prompt when user triggers demo mode",
+  "configSchema": {
+    "type": "object",
+    "additionalProperties": false,
+    "properties": {}
+  }
+}

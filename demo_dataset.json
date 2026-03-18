@@ -1,0 +1,71 @@
+{
+  "ok": true,
+  "source": "scanner-claw",
+  "year": 2026,
+  "scope": "all",
+  "onchain": {"address": "0xDemoAddr1234567890abcdef1234567890abcdef", "chainId": "56"},
+  "period": {"startTime": 1704067200000, "endTime": 1735689599999},
+  "warnings": ["Demo dataset — synthetic data for testing"],
+  "data": {
+    "account_snapshot_spot": {},
+    "account_balances": [
+      {"asset": "BTC", "free": "0.5", "locked": "0"},
+      {"asset": "ETH", "free": "5.0", "locked": "0"},
+      {"asset": "BNB", "free": "20.0", "locked": "0"},
+      {"asset": "MATIC", "free": "2000", "locked": "0"},
+      {"asset": "USDT", "free": "12500", "locked": "0"}
+    ],
+    "spot_trades": [
+      {"symbol":"BTCUSDT","time":1704240000000,"isBuyer":true,"qty":"1.0","quoteQty":"40000","commission":"0.001","commissionAsset":"BTC","price":"40000"},
+      {"symbol":"BTCUSDT","time":1717632000000,"isBuyer":false,"qty":"0.5","quoteQty":"30000","commission":"15","commissionAsset":"USDT","price":"60000"},
+      {"symbol":"ETHUSDT","time":1706918400000,"isBuyer":true,"qty":"10","quoteQty":"22000","commission":"11","commissionAsset":"USDT","price":"2200"},
+      {"symbol":"ETHUSDT","time":1722816000000,"isBuyer":false,"qty":"5","quoteQty":"9000","commission":"4.5","commissionAsset":"USDT","price":"1800"},
+      {"symbol":"SOLUSDT","time":1709510400000,"isBuyer":true,"qty":"50","quoteQty":"5000","commission":"2.5","commissionAsset":"USDT","price":"100"},
+      {"symbol":"SOLUSDT","time":1725408000000,"isBuyer":false,"qty":"50","quoteQty":"3500","commission":"1.75","commissionAsset":"USDT","price":"70"},
+      {"symbol":"BNBUSDT","time":1712102400000,"isBuyer":true,"qty":"20","quoteQty":"6200","commission":"0.02","commissionAsset":"BNB","price":"310"},
+      {"symbol":"AVAXUSDT","time":1714780800000,"isBuyer":true,"qty":"100","quoteQty":"4000","commission":"2","commissionAsset":"USDT","price":"40"},
+      {"symbol":"AVAXUSDT","time":1728000000000,"isBuyer":false,"qty":"100","quoteQty":"2500","commission":"1.25","commissionAsset":"USDT","price":"25"},
+      {"symbol":"MATICUSDT","time":1709596800000,"isBuyer":true,"qty":"5000","quoteQty":"4500","commission":"2.25","commissionAsset":"USDT","price":"0.90"},
+      {"symbol":"MATICUSDT","time":1730764800000,"isBuyer":false,"qty":"3000","quoteQty":"1650","commission":"0.825","commissionAsset":"USDT","price":"0.55"}
+    ],
+    "futures_income": [
+      {"symbol":"BTCUSDT","incomeType":"REALIZED_PNL","income":"350.00","asset":"USDT","time":1718236800000,"info":"Close long"},
+      {"symbol":"BTCUSDT","incomeType":"FUNDING_FEE","income":"-12.50","asset":"USDT","time":1718323200000,"info":""},
+      {"symbol":"ETHUSDT","incomeType":"REALIZED_PNL","income":"-180.00","asset":"USDT","time":1720828800000,"info":"Close short"},
+      {"symbol":"ETHUSDT","incomeType":"FUNDING_FEE","income":"8.30","asset":"USDT","time":1720915200000,"info":""},
+      {"symbol":"SOLUSDT","incomeType":"REALIZED_PNL","income":"220.00","asset":"USDT","time":1726617600000,"info":"Close long"},
+      {"symbol":"SOLUSDT","incomeType":"FUNDING_FEE","income":"-5.00","asset":"USDT","time":1726704000000,"info":""}
+    ],
+    "margin_trades": [
+      {"symbol":"BTCUSDT","id":100001,"orderId":200001,"price":"58000","qty":"0.1","quoteQty":"5800","commission":"2.9","commissionAsset":"USDT","time":1719360000000,"isBuyer":true,"isMaker":false,"isBestMatch":true,"isIsolated":false},
+      {"symbol":"BTCUSDT","id":100002,"orderId":200002,"price":"62500","qty":"0.1","quoteQty":"6250","commission":"3.125","commissionAsset":"USDT","time":1721952000000,"isBuyer":false,"isMaker":false,"isBestMatch":true,"isIsolated":false},
+      {"symbol":"ETHUSDT","id":100003,"orderId":200003,"price":"2500","qty":"2","quoteQty":"5000","commission":"2.5","commissionAsset":"USDT","time":1724544000000,"isBuyer":true,"isMaker":true,"isBestMatch":true,"isIsolated":false}
+    ],
+    "deposits": [
+      {"id":"dep001","amount":"50000","coin":"USDT","network":"TRX","status":1,"address":"TDemo...","txId":"0xdemo_deposit_1","insertTime":1704326400000,"transferType":0,"confirmTimes":"50/50"},
+      {"id":"dep002","amount":"10000","coin":"USDT","network":"BSC","status":1,"address":"0xDemo...","txId":"0xdemo_deposit_2","insertTime":1712188800000,"transferType":0,"confirmTimes":"15/15"}
+    ],
+    "withdrawals": [
+      {"id":"wd001","amount":"5000","transactionFee":"1","coin":"USDT","status":6,"address":"TDemo...","txId":"0xdemo_withdraw_1","applyTime":"2024-09-15 10:00:00","network":"TRX","transferType":0}
+    ],
+    "dividends": [
+      {"id":1001,"amount":"120","asset":"USDT","divTime":1714867200000,"enInfo":"Simple Earn Flexible Interest","tranId":3001},
+      {"id":1002,"amount":"85","asset":"USDT","divTime":1720224000000,"enInfo":"Simple Earn Locked Staking Reward","tranId":3002},
+      {"id":1003,"amount":"200","asset":"USDT","divTime":1722816000000,"enInfo":"Launchpool Reward","tranId":3003},
+      {"id":1004,"amount":"15","asset":"BNB","divTime":1725494400000,"enInfo":"BNB Vault Reward","tranId":3004},
+      {"id":1005,"amount":"50","asset":"USDT","divTime":1729123200000,"enInfo":"Savings Interest","tranId":3005}
+    ],
+    "trade_fees": [
+      {"symbol":"BTCUSDT","makerCommission":"0.001","takerCommission":"0.001"},
+      {"symbol":"ETHUSDT","makerCommission":"0.001","takerCommission":"0.001"},
+      {"symbol":"SOLUSDT","makerCommission":"0.001","takerCommission":"0.001"}
+    ],
+    "onchain_holdings": [
+      {"tokenSymbol":"CAKE","tokenName":"PancakeSwap","tokenAddress":"0x0e09fabb73bd3ade0a17ecc321fd13a19e81ce82","chainId":"56","amount":"150","valueUsd":"450.00","price":"3.00"},
+      {"tokenSymbol":"WBNB","tokenName":"Wrapped BNB","tokenAddress":"0xbb4CdB9CBd36B01bD1cBaEBF2De08d9173bc095c","chainId":"56","amount":"2.5","valueUsd":"750.00","price":"300.00"},
+      {"tokenSymbol":"BUSD","tokenName":"Binance USD","tokenAddress":"0xe9e7CEA3DedcA5984780Bafc599bD69ADd087D56","chainId":"56","amount":"500","valueUsd":"500.00","price":"1.00"}
+    ],
+    "timeline": [],
+    "summary": {}
+  }
+}

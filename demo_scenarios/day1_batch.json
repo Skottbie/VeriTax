@@ -1,0 +1,32 @@
+{
+  "_comment": "Demo incremental batch: March 29 — 3 new trades detected",
+  "spot_trades": [
+    {
+      "symbol": "ETHUSDT", "id": 900001, "orderId": 800001,
+      "price": "2100", "qty": "2.0", "quoteQty": "4200",
+      "commission": "2.1", "commissionAsset": "USDT",
+      "time": 1743206400000, "isBuyer": true, "isMaker": false
+    },
+    {
+      "symbol": "SOLUSDT", "id": 900002, "orderId": 800002,
+      "price": "145", "qty": "30", "quoteQty": "4350",
+      "commission": "2.175", "commissionAsset": "USDT",
+      "time": 1743213600000, "isBuyer": true, "isMaker": false
+    },
+    {
+      "symbol": "BTCUSDT", "id": 900003, "orderId": 800003,
+      "price": "87500", "qty": "0.05", "quoteQty": "4375",
+      "commission": "0.0000225", "commissionAsset": "BTC",
+      "time": 1743220800000, "isBuyer": true, "isMaker": false
+    }
+  ],
+  "futures_income": [
+    {
+      "symbol": "BTCUSDT", "incomeType": "FUNDING_FEE",
+      "income": "-3.20", "asset": "USDT",
+      "time": 1743228000000, "info": "", "tranId": 700001
+    }
+  ],
+  "deposits": [],
+  "withdrawals": []
+}

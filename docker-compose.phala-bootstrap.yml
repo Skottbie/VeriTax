@@ -1,0 +1,7 @@
+services:
+  bootstrap:
+    image: python:3.12-slim
+    command: ["python", "-m", "http.server", "8002"]
+    ports:
+      - "8002:8002"
+    restart: unless-stopped
