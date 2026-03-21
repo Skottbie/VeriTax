@@ -97,7 +97,7 @@ python3 {baseDir}/scanner.py --year <年份> --scope all --xlsx <文件路径> -
 **ACTION**: 完整数据集在 `/tmp/tax_dataset_<年份>.json` 文件中，下游 Claw 直接读取此文件：
 - ComplianceClaw: `python3 {complianceDir}/compliance.py --dataset /tmp/tax_dataset_<年份>.json --jurisdiction <国家> --json`
 - OptimizerClaw: `python3 {optimizerDir}/optimizer.py --dataset /tmp/tax_dataset_<年份>.json --jurisdiction <国家> --json`
-- AuditorClaw: 先计算文件哈希 `sha256sum /tmp/tax_dataset_<年份>.json`，然后传递给 auditor.py
+- AuditorClaw: 先计算文件哈希 `sha256sum /tmp/tax_dataset_<年份>.json`，然后将哈希和数据集路径一起传递给 auditor.py（带 `--scan-dataset /tmp/tax_dataset_<年份>.json`）
 
 ---
 

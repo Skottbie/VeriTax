@@ -184,7 +184,7 @@ metadata:
 **ELSE**: 跳过，optimizer_hash = null
 
 ### Step 5: 调用 AuditorClaw（审计链生成）
-**ACTION**: `sessions_spawn({ agentId: "pro", task: "[VeriTax Step 4] 生成可验证审计链：scan_hash={scan_hash}, compliance_hash={compliance_hash}, optimizer_hash={optimizer_hash}" })`
+**ACTION**: `sessions_spawn({ agentId: "pro", task: "[VeriTax Step 4] 生成可验证审计链：scan_hash={scan_hash}, compliance_hash={compliance_hash}, optimizer_hash={optimizer_hash}, scan_dataset={dataset_path}。若 scanner 数据集中存在 source_zktls_proofs，必须通过 --scan-dataset 将其纳入最终 ProofBundle，并在输出中明确 real zkTLS proof 数量。" })`
 **WHEN RETURNS "accepted"**: 输出 `🔐 Step 4/4: 正在生成审计证明...` → **MANDATORY STOP**
 **ON COMPLETION**: 解析 ProofBundle + 获取 IPFS CID
 
@@ -207,6 +207,8 @@ metadata:
   {tlh_summary}
 
 🔐 可验证审计链
+  zkTLS: {zktls_summary}
+  TEE: {tee_type}
   IPFS CID: {cid}
   验证链接: https://gateway.pinata.cloud/ipfs/{cid}
 

@@ -1,6 +1,6 @@
 ---
 name: auditor-claw
-description: "Generate cryptographic audit trail (zkTLS + TEE + IPFS). Triggers: '验证', 'verify', 'proof', '审计', 'IPFS', 'zkTLS', 'TEE', 'Merkle', '可信证明'. IMPORTANT: You MUST use the exec tool to run: python3 {baseDir}/auditor.py --scan-hash <HASH> --compliance-hash <HASH> — generates ProofBundle with Merkle tree + TDX attestation + IPFS upload. Do NOT fabricate CIDs or proof data. Get hashes from previous scanner/compliance step outputs via sha256sum. After exec, present the ProofBundle CID to user. For full instructions read SKILL.md with read tool. This skill should be used when the user asks to 'generate proof', 'create audit trail', 'verify report', 'upload to IPFS', mentions '验证', 'verify', 'proof', '审计', 'IPFS', 'zkTLS', 'TEE', 'Merkle', '可信证明', 'CID', or wants cryptographic attestation of tax calculations. This is the verifiable layer of VeriTax — it builds Merkle trees, generates TEE attestations, and uploads immutable audit trails to IPFS. Do NOT use when the user only wants data extraction (use scanner-claw), tax calculation (use compliance-claw), or TLH optimization (use optimizer-claw)."
+description: "Generate cryptographic audit trail (zkTLS + TEE + IPFS). Triggers: '验证', 'verify', 'proof', '审计', 'IPFS', 'zkTLS', 'TEE', 'Merkle', '可信证明'. IMPORTANT: You MUST use the exec tool to run: python3 {baseDir}/auditor.py --scan-hash <HASH> --compliance-hash <HASH> [--scan-dataset <DATASET>] — generates ProofBundle with scanner zkTLS evidence + Merkle tree + TDX attestation + IPFS upload. Do NOT fabricate CIDs or proof data. Get hashes from previous scanner/compliance step outputs via sha256sum. When scanner dataset path is available, you MUST pass --scan-dataset so zkTLS source proofs enter the final ProofBundle. After exec, present the ProofBundle CID and zkTLS/TEE status to user. For full instructions read SKILL.md with read tool. This skill should be used when the user asks to 'generate proof', 'create audit trail', 'verify report', 'upload to IPFS', mentions '验证', 'verify', 'proof', '审计', 'IPFS', 'zkTLS', 'TEE', 'Merkle', '可信证明', 'CID', or wants cryptographic attestation of tax calculations. This is the verifiable layer of VeriTax — it builds Merkle trees, generates TEE attestations, and uploads immutable audit trails to IPFS. Do NOT use when the user only wants data extraction (use scanner-claw), tax calculation (use compliance-claw), or TLH optimization (use optimizer-claw)."
 license: MIT
 metadata:
   author: veritax
@@ -50,7 +50,7 @@ metadata:
 
 ### Step 4: 上传到 IPFS
 通过 Pinata 上传 ProofBundle：
-- 包含：merkle_root + tdx_quote + step_hashes + 时间戳
+- 包含：scanner zkTLS source proofs（若 scanner dataset 可用）+ merkle_root + tdx_quote + step_hashes + 时间戳
 - 输出：不可变 CID (e.g. `QmXyz...`)
 
 ---
@@ -59,13 +59,13 @@ metadata:
 
 ```bash
 # 生成完整审计链
-python {baseDir}/auditor.py --scan-hash <hash> --compliance-hash <hash>
+python {baseDir}/auditor.py --scan-hash <hash> --compliance-hash <hash> --scan-dataset /tmp/tax_dataset_<YEAR>.json
 
 # 含 TLH 步骤
-python {baseDir}/auditor.py --scan-hash <hash> --compliance-hash <hash> --optimizer-hash <hash>
+python {baseDir}/auditor.py --scan-hash <hash> --compliance-hash <hash> --optimizer-hash <hash> --scan-dataset /tmp/tax_dataset_<YEAR>.json
 
 # JSON 输出
-python {baseDir}/auditor.py --scan-hash <hash> --compliance-hash <hash> --json
+python {baseDir}/auditor.py --scan-hash <hash> --compliance-hash <hash> --scan-dataset /tmp/tax_dataset_<YEAR>.json --json
 ```
 
 | 参数 | 必填 | 默认值 | 说明 |
@@ -73,4 +73,5 @@ python {baseDir}/auditor.py --scan-hash <hash> --compliance-hash <hash> --json
 | `--scan-hash` | 是 | — | ScannerClaw 输出的 SHA256 |
 | `--compliance-hash` | 是 | — | ComplianceClaw 输出的 SHA256 |
 | `--optimizer-hash` | 否 | — | OptimizerClaw 输出的 SHA256 |
+| `--scan-dataset` | 否 | — | ScannerClaw 数据集路径；存在时将 source_zktls_proofs 纳入最终 ProofBundle |
 | `--json` | 否 | — | 输出原始 JSON ProofBundle |

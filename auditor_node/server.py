@@ -9,7 +9,7 @@ import asyncio
 import hashlib
 import json
 import os
-import subprocess
+import uuid
 from pathlib import Path
 
 from dotenv import load_dotenv
@@ -27,6 +27,9 @@ APP_AUTH_TOKEN = os.getenv("VERITAX_TEE_AUTH_TOKEN", "").strip()
 TEE_AVAILABLE = os.path.exists("/var/run/dstack.sock")
 WORKSPACE_ROOT = Path(__file__).resolve().parents[1]
 ZKFETCH_BRIDGE = WORKSPACE_ROOT / "skills" / "auditor-claw" / "zkfetch_bridge.js"
+
+# In-memory job store for async zkfetch
+_jobs: dict[str, dict] = {}
 
 app = FastAPI(
     title="VeriTax Auditor Node",
@@ -105,39 +108,76 @@ async def attest(payload: AttestRequest, authorization: str | None = Header(defa
     )
 
 
-@app.post("/zkfetch", response_model=ZkFetchResponse)
+@app.post("/zkfetch", status_code=202)
 async def zkfetch(payload: ZkFetchRequest, authorization: str | None = Header(default=None)):
     _check_auth(authorization)
 
     if not ZKFETCH_BRIDGE.exists():
         raise HTTPException(status_code=500, detail="zkfetch_bridge.js not found")
 
-    command = ["node", "--max-old-space-size=4096", str(ZKFETCH_BRIDGE), payload.url]
+    job_id = uuid.uuid4().hex[:12]
+    _jobs[job_id] = {"status": "pending"}
+    asyncio.create_task(_run_zkfetch_background(job_id, payload))
+
+    return {"job_id": job_id, "status": "pending"}
+
+
+@app.get("/zkfetch/{job_id}")
+async def zkfetch_status(job_id: str, authorization: str | None = Header(default=None)):
+    _check_auth(authorization)
+
+    job = _jobs.get(job_id)
+    if not job:
+        raise HTTPException(status_code=404, detail="Job not found")
+
+    resp = {"job_id": job_id, "status": job["status"]}
+    if job.get("result"):
+        resp["result"] = job["result"]
+    if job.get("error"):
+        resp["error"] = job["error"]
+    # Clean up completed/failed jobs after retrieval (memory management)
+    if job["status"] in ("completed", "failed"):
+        _jobs.pop(job_id, None)
+    return resp
+
+
+async def _run_zkfetch_background(job_id: str, payload: ZkFetchRequest):
+    """Background task: run zkfetch subprocess and store result."""
+    command = ["node", "--max-old-space-size=512", str(ZKFETCH_BRIDGE), payload.url]
     if payload.method:
         command.extend(["--method", payload.method.upper()])
     if payload.headers:
         command.extend(["--headers-json", json.dumps(payload.headers, separators=(",", ":"))])
 
     try:
-        result = subprocess.run(
-            command,
-            capture_output=True,
-            text=True,
-            timeout=300,
+        proc = await asyncio.create_subprocess_exec(
+            *command,
+            stdout=asyncio.subprocess.PIPE,
+            stderr=asyncio.subprocess.PIPE,
             cwd=str(WORKSPACE_ROOT),
         )
+        stdout_bytes, stderr_bytes = await asyncio.wait_for(proc.communicate(), timeout=180)
+        stdout = (stdout_bytes or b"").decode().strip()
+        stderr = (stderr_bytes or b"").decode().strip()
+    except asyncio.TimeoutError:
+        try:
+            proc.kill()
+        except Exception:
+            pass
+        _jobs[job_id] = {"status": "failed", "error": "zkFetch timed out after 180s"}
+        return
     except Exception as exc:
-        raise HTTPException(status_code=502, detail=f"zkFetch subprocess failed: {exc}") from exc
+        _jobs[job_id] = {"status": "failed", "error": f"zkFetch subprocess failed: {exc}"}
+        return
 
-    stdout = (result.stdout or "").strip()
-    if result.returncode != 0 or not stdout:
-        stderr = (result.stderr or "").strip()
-        raise HTTPException(status_code=502, detail=f"zkFetch failed: {stderr[:400]}")
+    if proc.returncode != 0 or not stdout:
+        _jobs[job_id] = {"status": "failed", "error": f"zkFetch failed: {(stderr or 'empty output')[:400]}"}
+        return
 
     try:
-        return ZkFetchResponse(**json.loads(stdout))
+        _jobs[job_id] = {"status": "completed", "result": json.loads(stdout)}
     except Exception as exc:
-        raise HTTPException(status_code=502, detail=f"Invalid zkFetch response: {exc}") from exc
+        _jobs[job_id] = {"status": "failed", "error": f"Invalid zkFetch response: {exc}"}
 
 
 if __name__ == "__main__":

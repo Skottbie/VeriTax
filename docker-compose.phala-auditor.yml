@@ -1,10 +1,11 @@
 services:
   auditor:
-    build:
-      context: .
-      dockerfile: auditor_node/Dockerfile
-    env_file:
-      - .env
+    image: skottbie/veritax-auditor:latest
+    environment:
+      - VERITAX_TEE_AUTH_TOKEN
+      - VERITAX_AUDITOR_PORT
+      - RECLAIM_APP_ID
+      - RECLAIM_APP_SECRET
     ports:
       - "8002:8002"
     volumes:

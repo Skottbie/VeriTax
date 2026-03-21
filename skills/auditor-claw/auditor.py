@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
 """AuditorClaw — Verifiable Audit Trail for VeriTax.
 
-Builds Merkle tree from step hashes, generates TEE attestation,
-and uploads ProofBundle to IPFS.
+Builds Merkle tree from step hashes, attaches scanner zkTLS evidence when available,
+generates TEE attestation, and uploads ProofBundle to IPFS.
 
 Usage:
-    python auditor.py --scan-hash <hash> --compliance-hash <hash> [--optimizer-hash <hash>] [--json]
+    python auditor.py --scan-hash <hash> --compliance-hash <hash> [--optimizer-hash <hash>] [--scan-dataset <path>] [--json]
 """
 
 import argparse
@@ -29,6 +29,7 @@ def main() -> int:
     parser.add_argument("--scan-hash", required=True, help="SHA256 of ScannerClaw output")
     parser.add_argument("--compliance-hash", required=True, help="SHA256 of ComplianceClaw output")
     parser.add_argument("--optimizer-hash", default=None, help="SHA256 of OptimizerClaw output (optional)")
+    parser.add_argument("--scan-dataset", default=None, help="Path to scanner dataset json (used to embed zkTLS source proofs)")
     parser.add_argument("--json", action="store_true", dest="as_json")
     args = parser.parse_args()
 
@@ -46,6 +47,9 @@ def main() -> int:
     # Step 3: Generate TEE attestation
     tee = _generate_tee_attestation(merkle_root)
 
+    # Step 3.5: Attach zkTLS evidence from scanner dataset when available
+    zktls_evidence = _extract_zktls_evidence(args.scan_dataset)
+
     # Step 4: Upload to IPFS
     proof_bundle = {
         "version": "veritax-1.0",
@@ -57,6 +61,7 @@ def main() -> int:
             "layer_count": len(tree["layers"]),
         },
         "tee_attestation": tee,
+        "zktls": zktls_evidence,
     }
 
     ipfs_result = upload_json_to_ipfs(proof_bundle, name="veritax-audit-trail")
@@ -69,6 +74,14 @@ def main() -> int:
         print("\n[Auditor] ═══ VeriTax Audit Trail ═══")
         print(f"  Steps: {', '.join(step_names)}")
         print(f"  Merkle Root: {merkle_root}")
+        zktls_summary = zktls_evidence.get("summary", {})
+        real_count = zktls_summary.get("real_proof_count", 0)
+        fallback_count = zktls_summary.get("fallback_count", 0)
+        missing_count = zktls_summary.get("missing_count", 0)
+        if real_count > 0:
+            print(f"  zkTLS: 🧾 real={real_count} fallback={fallback_count} missing={missing_count}")
+        else:
+            print(f"  zkTLS: 🟡 real={real_count} fallback={fallback_count} missing={missing_count}")
         tee_type = tee.get("type", "unknown")
         tee_icon = "🔐" if tee_type == "intel_tdx" else "🟡"
         print(f"  TEE: {tee_icon} {tee_type}")
@@ -121,6 +134,50 @@ def _generate_tee_attestation(merkle_root: str) -> dict:
             "quote": None,
             "note": f"Deploy to Phala Cloud CVM for real TDX attestation. ({e})",
         }
+
+
+def _extract_zktls_evidence(scan_dataset_path: str | None) -> dict:
+    summary = {
+        "dataset_loaded": False,
+        "source_count": 0,
+        "real_proof_count": 0,
+        "fallback_count": 0,
+        "missing_count": 0,
+        "labels": [],
+    }
+    if not scan_dataset_path:
+        return {"summary": summary, "sources": [], "note": "scan_dataset not provided"}
+
+    try:
+        raw = Path(scan_dataset_path).read_text(encoding="utf-8-sig")
+        payload = json.loads(raw)
+    except Exception as exc:
+        return {"summary": summary, "sources": [], "note": f"scan_dataset unreadable: {exc}"}
+
+    proofs = payload.get("source_zktls_proofs")
+    if not isinstance(proofs, list):
+        return {"summary": summary, "sources": [], "note": "source_zktls_proofs missing in scan dataset"}
+
+    real_proofs = [proof for proof in proofs if proof.get("type") == "reclaim_zkfetch"]
+    fallback_proofs = [proof for proof in proofs if proof.get("type") and proof.get("type") != "reclaim_zkfetch"]
+    missing_count = len([proof for proof in proofs if not proof.get("type")])
+    labels = [proof.get("label") for proof in proofs if proof.get("label")]
+
+    summary.update({
+        "dataset_loaded": True,
+        "source_count": len(proofs),
+        "real_proof_count": len(real_proofs),
+        "fallback_count": len(fallback_proofs),
+        "missing_count": missing_count,
+        "labels": labels,
+    })
+    return {
+        "summary": summary,
+        "sources": proofs,
+        "note": "Scanner source zkTLS proofs embedded into ProofBundle",
+    }
+
+
 def _generate_remote_tee_attestation(endpoint: str, merkle_root: str, report_data: str) -> dict | None:
     endpoint = endpoint.rstrip("/")
     token = os.getenv("VERITAX_TEE_AUTH_TOKEN", "").strip()
