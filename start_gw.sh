@@ -4,6 +4,8 @@ set -euo pipefail
 # Start gateway properly
 echo "Starting OpenClaw Gateway 2026.3.13..."
 
+source /mnt/d/VeriTax/scripts/telegram_route_lib.sh
+
 # Ensure pnpm global bin is on PATH
 export PATH="/home/skottbie/.local/share/pnpm:$PATH"
 
@@ -63,25 +65,42 @@ start_hpts() {
 
 probe_telegram_getme() {
     local token
-    token=$(python3 - <<'PY'
-import json
-from pathlib import Path
-cfg = json.loads(Path('/home/skottbie/.openclaw/openclaw.json').read_text(encoding='utf-8'))
-print(cfg.get('channels', {}).get('telegram', {}).get('botToken', ''))
-PY
-)
+    token=$(veritax_telegram_token)
 
     if [ -z "$token" ]; then
         echo "WARN: telegram botToken not found in /home/skottbie/.openclaw/openclaw.json"
         return 1
     fi
 
-    curl -sS --max-time 8 --proxy http://127.0.0.1:10809 \
-      "https://api.telegram.org/bot${token}/getMe" > /tmp/tg_getme_probe.json 2>/tmp/tg_getme_probe.err
+    veritax_telegram_probe_current "$token"
 }
 
-start_hpts
-start_telegram_watchdog
+select_telegram_route() {
+    local token
+    local route_mode
+    token=$(veritax_telegram_token)
+
+    if [ -z "$token" ]; then
+        echo "WARN: telegram botToken not found in /home/skottbie/.openclaw/openclaw.json"
+        return 1
+    fi
+
+    if route_mode=$(veritax_telegram_sync_route "$token"); then
+        echo "Telegram route selected: ${route_mode}"
+        return 0
+    fi
+
+    echo "WARN: direct Telegram route unavailable, attempting hpts bridge..."
+    start_hpts
+
+    if route_mode=$(veritax_telegram_sync_route "$token"); then
+        echo "Telegram route selected after hpts: ${route_mode}"
+        return 0
+    fi
+
+    echo "WARN: Telegram route selection failed; config reset to direct fallback."
+    return 1
+}
 
 # Avoid duplicate gateway starts (causes lock timeout + noisy failures)
 if pgrep -f openclaw-gateway > /dev/null; then
@@ -94,20 +113,18 @@ fi
 # Start gateway in background  
 export NODE_OPTIONS="--dns-result-order=ipv4first --no-warnings"
 
-# Force direct network for Telegram/OpenClaw. Broken inherited proxy vars can
-# make deleteWebhook/getUpdates hang even when openclaw.json has proxy disabled.
-unset HTTP_PROXY HTTPS_PROXY ALL_PROXY http_proxy https_proxy all_proxy
-export NODE_USE_ENV_PROXY=0
+# Keep proxy vars for child processes (scanner.py, zkfetch_bridge.js) that need
+# them to reach GFW-blocked domains like api.binance.com.
+# Telegram connectivity is handled separately by select_telegram_route() which
+# configures openclaw.json proxy settings independently of env vars.
 
-if ! probe_telegram_getme; then
-    echo "WARN: Telegram getMe probe via hpts failed, restarting hpts once..."
-    pkill -f '/home/skottbie/.npm-global/bin/hpts' || true
-    sleep 1
-    start_hpts
-    if ! probe_telegram_getme; then
-        echo "WARN: Telegram route still unstable before gateway start; proceeding anyway."
-    fi
+if ! select_telegram_route; then
+    echo "WARN: Telegram route still unstable before gateway start; proceeding anyway."
+elif ! probe_telegram_getme; then
+    echo "WARN: Telegram route probe failed after selection; proceeding anyway."
 fi
+
+start_telegram_watchdog
 
 setsid nohup openclaw gateway --port 18789 --verbose >> /tmp/openclaw/openclaw-$(date +%Y-%m-%d).log 2>&1 < /dev/null &
 disown

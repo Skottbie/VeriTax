@@ -840,6 +840,7 @@ def _build_signed_request(path: str, params: dict, testnet: bool = False, future
 
     query = dict(params)
     query["timestamp"] = int(time.time() * 1000) + get_time_offset_ms(base)
+    query["recvWindow"] = 60000  # 60s — allow time for zkFetch MPC-TLS handshake
     query_str = urlencode([(key, query[key]) for key in sorted(query.keys())])
     signature = hmac.new(secret.encode("utf-8"), query_str.encode("utf-8"), hashlib.sha256).hexdigest()
     url = f"{base}{path}?{query_str}&signature={signature}"
@@ -852,34 +853,57 @@ def _build_signed_request(path: str, params: dict, testnet: bool = False, future
 
 
 def _run_zkfetch_request(url: str, headers: dict | None = None) -> dict | None:
-    """Call remote proof service first; fall back to local zkfetch_bridge.js if available."""
+    """Call remote proof service (async job pattern); fall back to local zkfetch_bridge.js."""
     endpoint = os.getenv("VERITAX_TEE_ENDPOINT", "").strip().rstrip("/")
     token = os.getenv("VERITAX_TEE_AUTH_TOKEN", "").strip()
-    if endpoint:
+    force_local = os.getenv("VERITAX_ZKFETCH_LOCAL", "").strip()
+    # Default to local: remote /zkfetch stays pending indefinitely for many urls
+    if not force_local:
+        force_local = "1"
+    remote_result = None
+    if endpoint and not force_local:
         remote_headers = {}
         if token:
             remote_headers["Authorization"] = f"Bearer {token}"
         try:
-            response = requests.post(
+            # Step 1: Submit async job
+            submit_resp = requests.post(
                 f"{endpoint}/zkfetch",
-                json={
-                    "url": url,
-                    "method": "GET",
-                    "headers": headers or {},
-                },
+                json={"url": url, "method": "GET", "headers": headers or {}},
                 headers=remote_headers,
-                timeout=120,
+                timeout=30,
             )
-            response.raise_for_status()
-            return response.json()
+            submit_resp.raise_for_status()
+            job_data = submit_resp.json()
+            job_id = job_data.get("job_id")
+            if not job_id:
+                # Legacy sync response (no job_id field)
+                return job_data
+
+            # Step 2: Poll for result (5s intervals, up to 120s)
+            for _ in range(24):
+                time.sleep(5)
+                poll_resp = requests.get(
+                    f"{endpoint}/zkfetch/{job_id}",
+                    headers=remote_headers,
+                    timeout=15,
+                )
+                poll_resp.raise_for_status()
+                result = poll_resp.json()
+                if result["status"] == "completed":
+                    return result.get("result")
+                elif result["status"] == "failed":
+                    break  # fall through to local
+            # Remote timed out or failed — fall through to local
         except Exception:
             pass
 
+    # Local zkfetch_bridge.js — always tried if remote didn't succeed
     bridge_path = Path(__file__).resolve().parent.parent / "auditor-claw" / "zkfetch_bridge.js"
     if not bridge_path.exists():
-        return None
+        return {"type": "sha256_mock", "hash": "", "note": f"fallback: bridge not found at {bridge_path}"}
 
-    command = ["node", "--max-old-space-size=4096", str(bridge_path), url]
+    command = ["node", "--max-old-space-size=512", str(bridge_path), url]
     if headers:
         command.extend(["--headers-json", json.dumps(headers, separators=(",", ":"))])
 
@@ -888,19 +912,26 @@ def _run_zkfetch_request(url: str, headers: dict | None = None) -> dict | None:
             command,
             capture_output=True,
             text=True,
-            timeout=45,
+            timeout=150,
             cwd=str(Path(__file__).resolve().parents[2]),
         )
         if result.returncode != 0 or not result.stdout.strip():
-            return None
+            stderr_tail = (result.stderr or "")[-200:]
+            return {"type": "sha256_mock", "hash": "", "note": f"fallback: bridge rc={result.returncode}, stderr={stderr_tail}"}
         return json.loads(result.stdout)
-    except Exception:
-        return None
+    except subprocess.TimeoutExpired:
+        return {"type": "sha256_mock", "hash": "", "note": "fallback: bridge subprocess timed out (150s)"}
+    except Exception as exc:
+        return {"type": "sha256_mock", "hash": "", "note": f"fallback: bridge exception: {exc}"}
 
 
 def _collect_source_zktls_proofs(start_ms: int, end_ms: int, symbols: list[str], testnet: bool = False) -> list[dict]:
-    """Collect real zkTLS proofs for the critical Binance endpoints used in archive/incremental scans."""
-    proofs: list[dict] = []
+    """Collect real zkTLS proofs for the critical Binance endpoints used in archive/incremental scans.
+
+    All endpoints are fetched in parallel via ThreadPoolExecutor to keep total
+    wall-clock time bounded to ~max(single_call) instead of sum(all_calls).
+    """
+    from concurrent.futures import ThreadPoolExecutor, as_completed
 
     request_specs: list[tuple[str, str, dict, bool]] = []
     for symbol in symbols:
@@ -911,10 +942,14 @@ def _collect_source_zktls_proofs(start_ms: int, end_ms: int, symbols: list[str],
         }, False))
 
     if _supports_sapi(testnet):
+        # Binance sapi endpoints enforce max time window: deposit/withdraw=90d, dividend=180d.
+        # Clamp endTime to startTime + 89 days so zkTLS proof requests don't get HTTP 400.
+        day_ms = 86_400_000
+        sapi_end_ms = min(start_ms + 89 * day_ms - 1, end_ms)
         request_specs.extend([
-            ("deposits", "/sapi/v1/capital/deposit/hisrec", {"startTime": start_ms, "endTime": end_ms, "limit": 1000}, False),
-            ("withdrawals", "/sapi/v1/capital/withdraw/history", {"startTime": start_ms, "endTime": end_ms, "limit": 1000}, False),
-            ("dividends", "/sapi/v1/asset/assetDividend", {"startTime": start_ms, "endTime": end_ms, "limit": 500}, False),
+            ("deposits", "/sapi/v1/capital/deposit/hisrec", {"startTime": start_ms, "endTime": sapi_end_ms, "limit": 1000}, False),
+            ("withdrawals", "/sapi/v1/capital/withdraw/history", {"startTime": start_ms, "endTime": sapi_end_ms, "limit": 1000}, False),
+            ("dividends", "/sapi/v1/asset/assetDividend", {"startTime": start_ms, "endTime": sapi_end_ms, "limit": 500}, False),
         ])
 
     request_specs.append(("futures_income", "/fapi/v1/income", {
@@ -924,20 +959,23 @@ def _collect_source_zktls_proofs(start_ms: int, end_ms: int, symbols: list[str],
         "limit": 1000,
     }, True))
 
-    for label, path, params, futures in request_specs:
+    def _fetch_one(spec: tuple[str, str, dict, bool]) -> dict:
+        label, path, params, futures = spec
         try:
             url, headers = _build_signed_request(path, params, testnet=testnet, futures=futures)
             proof = _run_zkfetch_request(url, headers=headers)
             if proof:
                 proof["label"] = label
-                proofs.append(proof)
+                return proof
         except Exception as exc:
-            proofs.append({
-                "label": label,
-                "type": "sha256_mock",
-                "hash": "",
-                "note": f"fallback: {exc}",
-            })
+            return {"label": label, "type": "sha256_mock", "hash": "", "note": f"fallback: {exc}"}
+        return {"label": label, "type": "sha256_mock", "hash": "", "note": "fallback: no result"}
+
+    proofs: list[dict] = []
+    with ThreadPoolExecutor(max_workers=len(request_specs)) as pool:
+        future_map = {pool.submit(_fetch_one, spec): spec[0] for spec in request_specs}
+        for future in as_completed(future_map):
+            proofs.append(future.result())
 
     return proofs
 
@@ -1357,6 +1395,15 @@ def main() -> int:
     except Exception as exc:
         payload["ok"] = False
         payload["error"] = str(exc)
+
+    # Collect zkTLS source proofs for data provenance (full-scan mode)
+    if payload["ok"] and not args.demo:
+        try:
+            payload["source_zktls_proofs"] = _collect_source_zktls_proofs(
+                start_ms, end_ms, symbols, testnet=args.testnet
+            )
+        except Exception as exc:
+            payload.setdefault("warnings", []).append(f"zkTLS proof collection failed: {exc}")
 
     # Compute step_hash for audit chain (SHA256 of canonical JSON)
     if payload["ok"]:

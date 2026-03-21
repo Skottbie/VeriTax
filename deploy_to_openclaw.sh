@@ -102,6 +102,17 @@ if [ -f "${OPENCLAW_WORKSPACE}/emergency_stop.sh" ]; then
     chmod +x "${OPENCLAW_WORKSPACE}/emergency_stop.sh"
 fi
 
+# --- Step 3.7: Install Node.js dependencies (zkFetch, merkletreejs, pinata) ---
+echo -e "${YELLOW}[Step 3.7] Installing Node.js dependencies...${NC}"
+if [ -f "${SCRIPT_DIR}/package.json" ]; then
+    cp "${SCRIPT_DIR}/package.json" "${OPENCLAW_WORKSPACE}/package.json"
+    (cd "${OPENCLAW_WORKSPACE}" && npm install --production 2>/dev/null) && \
+        echo -e "${GREEN}  ✅ npm dependencies installed${NC}" || \
+        echo -e "${RED}  ⚠️  npm install failed (check Node.js/network)${NC}"
+else
+    echo -e "${RED}  ⚠️  package.json not found, skipping npm install${NC}"
+fi
+
 # --- Step 4: Copy tax rule files ---
 echo -e "${YELLOW}[Step 4] Deploying tax rule files...${NC}"
 if [ -d "${SCRIPT_DIR}/rules" ]; then

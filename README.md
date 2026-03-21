@@ -253,24 +253,60 @@ JOE not appearing in Day 4/Day 5 does not mean AVAX -> JOE failed; it can be exc
 
 ## Real API Interaction Record (Taiwan)
 
-This section records a real-user interaction that calls Binance account data APIs and generates a Taiwan-jurisdiction compliance report.
+This section records a real-user interaction with **full cryptographic proof** — 6/6 zkTLS real proofs, Intel TDX TEE attestation, Merkle hash tree, and IPFS archival. Zero mock, zero fallback.
 
 <details>
-<summary><strong>Click to expand real API interaction record (2026-03-18)</strong></summary>
+<summary><strong>Click to expand real API interaction record with full proof chain (2026-03-21)</strong></summary>
 
-**`[2026/3/18 21:14] Unlockrr:`** 整理我的账户近三个月的所有交易记录，出具台湾辖区的税务报告。  
-**`[2026/3/18 21:15] Veri:`** 已为你完成账户数据扫描与台湾辖区税务报告生成：  
-**`[2026/3/18 21:16] Veri:`** 🛡️ VeriTax 1.0 税务合规报告 (台湾)
+**`[2026/3/21 15:13] Unlockrr:`** 整理我的账户近三个月的所有交易记录，出具台湾辖区的税务报告及可信证明
 
-• 数据范围：2026年（包含近期交易、合约及充提记录）  
-• 扫描结果：合约记录 272 条，充值 1 条，提现 5 条，质押收益 1 条。  
-• 税务计算：  
-  • 实现资本利得：0 TWD (根据台湾现行规定，个人海外加密货币交易所得暂无课税明文规定，但建议保留记录备查)。  
-  • 合约盈亏 (P&L)：-8.38 USD (折合约 -268 TWD)。  
-  • 其他所得 (质押/挖矿)：已识别相关收入，可能归类为「其他所得」。  
-  • 预估应纳税额：0 TWD。  
-• 特别提醒：当前计算未扣除免税额（97,000 TWD）及标准扣除额（131,000 TWD），实际纳税负担通常更低。  
-**`[2026/3/18 21:16] Veri:`** ⚠️ 本结果基于年末/年均汇率估算，仅供合规预审参考，不可直接用于税务申报。
+**`[2026/3/21 15:14] Veri:`** 📊 账户扫描摘要 (Scanner)
+
+• 状态：完成
+• 数据量：合约交易 272 笔，充值 1 笔，提现 5 笔，分红 1 笔。  
+• 数据指纹 (Hash): `4dfe88ac37eaeeda`
+
+**`[2026/3/21 15:14] Veri:`** 台湾税务合规分析 (Compliance)
+
+• 实现盈亏：0 TWD (现货交易 0)  
+• 合约盈亏 (参考)：-8.38 USD (约 -268 TWD)  
+• 应纳税额估算：0 TWD  
+• 税务备注：  
+  - 目前台湾现货交易所得暂无明确课税规定。  
+  - 合约交易建议参考"海外所得"进行申报（免税额度较高，当前盈亏无需缴税）。  
+  - 质押/分红收益可能归类为"其他所得"，供您自查参考。
+
+**`[2026/3/21 15:14] Veri:`** 🔐 链上可信证明 (Auditor)
+
+已生成包含 zkTLS 原始凭证、Merkle 树及 Intel TDX TEE 环境签名的审计包，并同步至去中心化存储。
+
+• **zkTLS 验证：6/6 份真实凭证已入证 (0 fallback)**  
+• **TEE 环境：Intel TDX 受信执行环境 (`intel_tdx`)**  
+• 审计报告 CID (IPFS): [`QmR2C6be9pgEy53AnxPpAAY5dDdazSv6zG3FaomMLEwrkA`](https://ipfs.io/ipfs/QmR2C6be9pgEy53AnxPpAAY5dDdazSv6zG3FaomMLEwrkA)
+
+---
+
+#### Cryptographic Proof Summary (from IPFS ProofBundle)
+
+| Layer | Status | Evidence |
+|-------|--------|----------|
+| **zkTLS (Reclaim Protocol)** | ✅ 6/6 REAL | All 6 Binance API sources attested by `wss://attestor.reclaimprotocol.org`, owner `0x95c8c603...` |
+| **TEE (Intel TDX)** | ✅ REAL | `type: "intel_tdx"`, TDX Quote `0x04000200810000...`, runtime `Phala Cloud CVM` |
+| **Merkle Tree** | ✅ REAL | `merkle_root: "b5aaba4f83d6da1dea7d81e3e94398d09a178baf..."`, 2 leaves, SHA-256 |
+| **IPFS (Pinata)** | ✅ REAL | CID resolves on ipfs.io and mypinata.cloud gateways |
+
+#### zkTLS Source Breakdown (6/6 `reclaim_zkfetch`)
+
+| # | Source Label | Data Retrieved |
+|---|-------------|----------------|
+| 1 | `deposits` | 1 SOL deposit (0.04738137 SOL, txId: `5JeLcNC...`) |
+| 2 | `withdrawals` | 5 withdrawals (USDT × 3 on BSC, BNB × 2) |
+| 3 | `spot_trades:ETHUSDT` | 0 trades (empty response, attested) |
+| 4 | `spot_trades:BTCUSDT` | 0 trades (empty response, attested) |
+| 5 | `dividends` | 1 USDT staking dividend (0.68 USDT) |
+| 6 | `futures_income` | 272 REALIZED_PNL entries (SYNUSDT, ZKPUSDT, BULLAUSDT, INITUSDT, etc.) |
+
+> All 6 sources carry Reclaim Protocol witness signatures from attestor `0x244897572368eadf65bfbc5aec98d8e5443a9072`.
 
 </details>
 

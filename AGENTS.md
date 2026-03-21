@@ -94,17 +94,17 @@ User Request
     │       │   / "CGT" / "ACB" / "特定暗号資産" / "资本利得"
     │       │   / "自查报告" / "合规报告"
     │       │   └── → compliance-claw (⛔ MUST exec)
-    │       │       exec: python3 skills/compliance-claw/compliance.py --dataset /tmp/tax_dataset_<YEAR>.json --jurisdiction <JUR> --output /tmp/compliance_<YEAR>.json
+    │       │       exec: python3 skills/compliance-claw/compliance.py --dataset /tmp/tax_dataset_<YEAR>.json --jurisdiction <JUR>
     │       │
     │       ├── "TLH" / "tax-loss" / "亏损抵扣" / "省税" / "优化"
     │       │   / "harvest" / "替代标的" / "wash sale" / "Launchpool"
     │       │   └── → optimizer-claw (⛔ MUST exec)
-    │       │       exec: python3 skills/optimizer-claw/optimizer.py --dataset /tmp/tax_dataset_<YEAR>.json --jurisdiction <JUR> --output /tmp/tlh_<YEAR>.json
+    │       │       exec: python3 skills/optimizer-claw/optimizer.py --dataset /tmp/tax_dataset_<YEAR>.json --jurisdiction <JUR>
     │       │
     │       └── "验证" / "verify" / "proof" / "审计" / "IPFS"
     │           / "zkTLS" / "TEE" / "Merkle" / "可信证明"
     │           └── → auditor-claw (⛔ MUST exec)
-    │               exec: python3 skills/auditor-claw/auditor.py --scan-hash <HASH> --compliance-hash <HASH> --output /tmp/proof_bundle.json
+    │               exec: python3 skills/auditor-claw/auditor.py --scan-hash <HASH> --compliance-hash <HASH> --scan-dataset /tmp/tax_dataset_<YEAR>.json
     │
     └── General / ambiguous
         └── → veritax (MasterClaw handles greeting + clarification)
@@ -132,9 +132,9 @@ User Request
 | Claw | exec 命令 |
 |------|----------|
 | scanner-claw | `python3 skills/scanner-claw/scanner.py --year <YEAR> --scope all --output /tmp/tax_dataset_<YEAR>.json` |
-| compliance-claw | `python3 skills/compliance-claw/compliance.py --dataset /tmp/tax_dataset_<YEAR>.json --jurisdiction <JUR> --output /tmp/compliance_<YEAR>.json` |
-| optimizer-claw | `python3 skills/optimizer-claw/optimizer.py --dataset /tmp/tax_dataset_<YEAR>.json --jurisdiction <JUR> --output /tmp/tlh_<YEAR>.json` |
-| auditor-claw | `python3 skills/auditor-claw/auditor.py --scan-hash <HASH> --compliance-hash <HASH> --output /tmp/proof_bundle.json` |
+| compliance-claw | `python3 skills/compliance-claw/compliance.py --dataset /tmp/tax_dataset_<YEAR>.json --jurisdiction <JUR>` |
+| optimizer-claw | `python3 skills/optimizer-claw/optimizer.py --dataset /tmp/tax_dataset_<YEAR>.json --jurisdiction <JUR>` |
+| auditor-claw | `python3 skills/auditor-claw/auditor.py --scan-hash <HASH> --compliance-hash <HASH> --scan-dataset /tmp/tax_dataset_<YEAR>.json` |
 
 **参数默认值**：
 - `<YEAR>`：未指定时默认当前年份（2026）

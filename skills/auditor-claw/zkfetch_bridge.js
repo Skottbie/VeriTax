@@ -19,6 +19,9 @@
 const crypto = require('crypto');
 const fs = require('fs');
 const path = require('path');
+const https = require('https');
+const http = require('http');
+const { URL } = require('url');
 
 function loadDotenvFromWorkspace() {
     const envPath = path.resolve(__dirname, '..', '..', '.env');
@@ -41,8 +44,55 @@ function loadDotenvFromWorkspace() {
     }
 }
 
+/**
+ * Proxy-aware HTTP GET/POST using https-proxy-agent.
+ * Node.js 24 native fetch() does local DNS even with HTTP_PROXY set,
+ * which fails when GFW blocks the target domain's DNS.
+ * This function routes through the HTTP proxy so the proxy handles DNS.
+ */
+function proxyFetch(targetUrl, options = {}) {
+    return new Promise((resolve, reject) => {
+        const parsed = new URL(targetUrl);
+        const proxyUrl = process.env.HTTPS_PROXY || process.env.HTTP_PROXY
+            || process.env.https_proxy || process.env.http_proxy;
+
+        let agent = undefined;
+        if (proxyUrl) {
+            try {
+                const { HttpsProxyAgent } = require('https-proxy-agent');
+                agent = new HttpsProxyAgent(proxyUrl);
+            } catch (_) {
+                // https-proxy-agent not available, try direct
+            }
+        }
+
+        const reqOptions = {
+            hostname: parsed.hostname,
+            port: parsed.port || (parsed.protocol === 'https:' ? 443 : 80),
+            path: parsed.pathname + parsed.search,
+            method: options.method || 'GET',
+            headers: options.headers || {},
+        };
+        if (agent) reqOptions.agent = agent;
+
+        const mod = parsed.protocol === 'https:' ? https : http;
+        const req = mod.request(reqOptions, (res) => {
+            const chunks = [];
+            res.on('data', (chunk) => chunks.push(chunk));
+            res.on('end', () => {
+                const body = Buffer.concat(chunks).toString('utf8');
+                resolve({ status: res.statusCode, text: () => Promise.resolve(body) });
+            });
+        });
+        req.on('error', reject);
+        if (options.body) req.write(options.body);
+        req.end();
+    });
+}
+
 async function main() {
     loadDotenvFromWorkspace();
+
     const args = process.argv.slice(2);
     if (args.length < 1) {
         console.error('Usage: node zkfetch_bridge.js <url> [--app-id <id>] [--app-secret <secret>]');
@@ -98,7 +148,14 @@ async function main() {
             requestOptions.body = body;
         }
 
-        const zkResponse = await client.zkFetch(url, requestOptions);
+        // Wrap zkFetch with a timeout to allow fallback if Reclaim is unreachable
+        const ZKFETCH_TIMEOUT_MS = 120_000; // 120s
+        const zkResponse = await Promise.race([
+            client.zkFetch(url, requestOptions),
+            new Promise((_, reject) =>
+                setTimeout(() => reject(new Error(`zkFetch timed out after ${ZKFETCH_TIMEOUT_MS / 1000}s`)), ZKFETCH_TIMEOUT_MS)
+            ),
+        ]);
 
         const result = {
             type: 'reclaim_zkfetch',
@@ -120,6 +177,7 @@ async function main() {
 
         console.error('[zkFetch] step=5 zkfetch_complete');
         process.stdout.write(JSON.stringify(result));
+        process.exit(0);
     } catch (err) {
         console.error('[zkFetch] ERROR: ' + err.message);
         try {
@@ -127,7 +185,7 @@ async function main() {
             if (body !== undefined) {
                 fetchOptions.body = body;
             }
-            const resp = await fetch(url, fetchOptions);
+            const resp = await proxyFetch(url, fetchOptions);
             const responseBody = await resp.text();
             const hash = crypto.createHash('sha256').update(responseBody).digest('hex');
             process.stdout.write(JSON.stringify({
@@ -141,6 +199,7 @@ async function main() {
                 response_body: responseBody,
                 note: `fallback: ${err.message}`,
             }));
+            process.exit(0);
         } catch (fetchErr) {
             process.stdout.write(JSON.stringify({
                 type: 'sha256_mock',
@@ -153,6 +212,7 @@ async function main() {
                 response_body: '',
                 note: `fallback: zkFetch (${err.message}), fetch (${fetchErr.message})`,
             }));
+            process.exit(0);
         }
     }
 }
