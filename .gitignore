@@ -34,6 +34,9 @@ Thumbs.db
 
 # Logs
 *.log
+*.sqlite
+*.sqlite-shm
+*.sqlite-wal
 
 # Reference docs (must not commit)
 MustRead_donotcommit/

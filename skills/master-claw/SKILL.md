@@ -178,9 +178,9 @@ metadata:
 
 ### Step 4: 调用 OptimizerClaw（TLH 优化，条件执行）
 **IF 辖区支持 TLH（日本/澳洲/加拿大/英国）**:
-**ACTION**: `sessions_spawn({ agentId: "pro", task: "[VeriTax Step 3] 税务优化分析：对 <dataset_path> 按{jurisdiction}辖区识别TLH机会" })`
+**ACTION**: `sessions_spawn({ agentId: "pro", task: "[VeriTax Step 3] 使用 tlh-strategist-claw 对 <dataset_path> 按 {jurisdiction} 辖区制定 TLH 策略。Scanner/Optimizer 只提供候选仓位与确定性事实；你必须先识别会改变决策的信息缺口，再自主选择必要的 Binance Skills 收集证据，比较 DISMISS / WATCH / RECOMMEND_HARVEST / RECOMMEND_PARTIAL_HARVEST，并严格按照 tlh-strategist-claw 的 JSON Schema 输出。不得执行交易。" })`
 **WHEN RETURNS "accepted"**: 输出 `📉 Step 3/4: 正在分析税务优化机会...` → **MANDATORY STOP**
-**ON COMPLETION**: 解析 tlh_plan.json + 记录 optimizer_hash
+**ON COMPLETION**: 校验结构化策略 JSON；Harness 对规范化后的完整 JSON 计算 `optimizer_hash`，并保存为 `tlh_plan.json`
 **ELSE**: 跳过，optimizer_hash = null
 
 ### Step 5: 调用 AuditorClaw（审计链生成）
@@ -291,14 +291,38 @@ Demo 模式必须按以下 D1 三段式推进，每次 cron run 只做一个原�
 
 ### Step CM-3: TLH 决策（spawn Pro）
 当 monitor 检测到阈值触发（triggered 不为空）：
-**ACTION**: `sessions_spawn({ agentId: "pro", task: "[VeriTax CM-3] 税务优化分析：对数据集按{jurisdiction}辖区识别TLH机会。\n\n⛔⛔⛔ 以下是唯一合法的操作步骤（MANDATORY）：\n1. 执行命令：exec: python3 demo_director.py --scene cm-analyze\n2. 等待命令返回完整 JSON 输出\n3. 将返回的 JSON 原文（包括 step_hash）原封不动地包含在你的回复中\n4. 最后一行必须是输出中的 step_hash 值，格式：step_hash: <64 hex>\n\n⛔ 禁止事项：\n- 禁止编写自定义 Python 脚本\n- 禁止自行编造 TLH 建议（必须使用工具输出）\n- 禁止省略或改写返回的资产列表、数字、替代标的\n- 如果工具说卖 ETH/SOL/AVAX，你就报告 ETH/SOL/AVAX，不要换成其他资产\n- 禁止添加工具未输出的资产到建议列表中" })`
-记录 optimizer_hash（从 Pro 输出中提取 step_hash 字段）。
-⛔ **同时从 Pro 返回的 JSON `actions` 数组中提取资产列表**（如 `["ETH","AVAX","SOL"]`），保存为 `cm3_assets`，供 CM-4 execute 使用；如果当前是 D1 Demo monitor-tick，工具通常已经把这些资产写入 durable state，但你仍需按 Pro 输出核对。
-⛔ **在向用户提问前持久化确认状态（MANDATORY）**：若当前步骤不是由 `monitor-tick` 自动完成持久化，则执行：`exec: python3 demo_director.py --scene state-awaiting-confirmation --jurisdiction {jurisdiction} --actions '{cm3_assets_json}' --step-hash {optimizer_hash}`。
+
+#### 真实模式：动态策略分析
+
+Flash 只负责高召回识别 `potential_tlh_opportunity`。Harness 将触发仓位、辖区、账户快照、税务硬约束、近期交易和已有候选整理为 `opportunity_pack`。
+
+**IF 当前为真实模式**:
+**ACTION**: `sessions_spawn({ agentId: "pro", task: "[VeriTax CM-3] 使用 tlh-strategist-claw 分析以下 opportunity_pack：{opportunity_pack_json}\n\n你的职责是判断当前证据是否足够，并自主决定需要调用哪些本地 Binance Skills、查询哪些对象以及何时停止调查。不要执行固定工具清单。比较 DISMISS / WATCH / RECOMMEND_HARVEST / RECOMMEND_PARTIAL_HARVEST；证据不足则返回 NEED_MORE_DATA。严格输出 tlh-strategist-claw 定义的 JSON，不得执行交易。" })`
+
+#### Demo 模式：确定性复现
+
+Demo 为保证路演稳定，继续使用预设数据和确定性策略结果，不将其表述为 Pro 自主策略分析。
+
+**ELSE IF 当前为 Demo 模式**:
+**ACTION**: `sessions_spawn({ agentId: "pro", task: "[VeriTax CM-3 Demo] 执行命令：exec: python3 demo_director.py --scene cm-analyze。等待完整 JSON 后原样返回，其中资产、数字、替代标的和 step_hash 均不得修改。最后一行必须是：step_hash: <工具返回的 64 hex>。禁止自行编造或补充 TLH 建议。" })`
+
+#### 真实模式返回处理
+
+1. Harness 校验 Schema、枚举、证据引用、数字一致性、资产权限和辖区硬约束。
+2. Harness 对规范化后的完整策略 JSON 计算 `optimizer_hash`。
+3. 从 `recommended_actions` 提取获批卖出资产、数量和替代标的，形成只读 `execution_intent`。
+4. `DISMISS / WATCH / NEED_MORE_DATA` 不得进入执行确认。
+5. `RECOMMEND_HARVEST / RECOMMEND_PARTIAL_HARVEST` 才能向用户展示方案并请求确认。
+
+#### Demo 模式返回处理
+
+1. 从工具 JSON 提取 `step_hash` 作为 `optimizer_hash`。
+2. 从 `actions` 数组提取资产列表，保存为 `cm3_assets`，供 Demo CM-4 使用。
+3. 若 `monitor-tick` 尚未持久化确认状态，执行：`exec: python3 demo_director.py --scene state-awaiting-confirmation --jurisdiction {jurisdiction} --actions '{cm3_assets_json}' --step-hash {optimizer_hash}`。
 
 ⛔⛔⛔ **CM-3 Completion 格式化协议（MANDATORY — Flash 层）** ⛔⛔⛔
 
-当 Pro 返回 CM-3 的 completion event 时，Pro 的输出包含 optimizer.py 的 **原始 JSON**。
+当 Pro 返回 CM-3 的 completion event 时，真实模式读取 `tlh-strategist-claw` JSON，Demo 模式读取 optimizer.py 原始 JSON。
 **你（Flash）禁止将原始 JSON 直接展示给用户**。必须将 JSON 转为用户友好的中文摘要格式：
 
 ```
@@ -319,16 +343,22 @@ Demo 模式必须按以下 D1 三段式推进，每次 cron run 只做一个原�
 ```
 
 ⛔ 格式化规则：
-- 从 JSON 的 `actions` 数组中提取每个 SELL 建议，逐条列出
+- 真实模式从 `recommended_actions` 提取建议；Demo 模式从 `actions` 提取建议
 - 数字必须来自 JSON 原文，禁止自行计算或改写
-- step_hash 在摘要末尾单独一行输出
+- `optimizer_hash` 在摘要末尾单独一行输出
 - **禁止输出 ```json 代码块给用户** — 用户不需要看原始 JSON
 
 ### Step CM-4: TLH 执行确认（⛔ 必须询问用户）
 Pro 返回 TLH 方案后，向用户展示优化建议，然后**必须询问**：
 > "是否执行以上 TLH 操作？（确认后将模拟卖出亏损资产 + 买入替代标的）"
 
-用户确认后，使用 CM-3 提取的资产列表限制执行范围：
+#### 真实模式执行
+
+用户确认后，Harness 再次校验 `execution_intent`、最新余额、市场价格和权限令牌。只有校验通过，才允许调用 `binance/spot` 执行获批的资产、数量和替代标的。Agent无权扩大或修改执行范围。
+
+#### Demo 模式执行
+
+用户确认后，使用 CM-3 提取的资产列表限制模拟执行范围：
 **ACTION**: `exec: python3 demo_director.py --scene execute --actions '["资产1","资产2",...]'`
 其中 `--actions` 的值是 CM-3 JSON `actions` 数组中所有 `asset` 字段的列表（如 `'["ETH","AVAX","SOL","MATIC"]'`）。
 ⛔ **--actions 参数是 MANDATORY 的**：确保 execute 只执行 CM-3 approve 过的资产，禁止遗漏此参数。

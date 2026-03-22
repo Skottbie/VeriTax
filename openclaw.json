@@ -20,6 +20,7 @@
       "scanner-claw": { "enabled": true },
       "compliance-claw": { "enabled": true },
       "optimizer-claw": { "enabled": true },
+      "tlh-strategist-claw": { "enabled": true },
       "auditor-claw": { "enabled": true },
       "binance/assets": { "enabled": true },
       "binance/spot": {
